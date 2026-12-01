@@ -23,12 +23,48 @@ src/preaward/agents/checker.py
 src/preaward/graph.py              two extractors → fan out → join
 ```
 
+### First, the check that needs no model at all
+
+Before any of this, one loop. Session 1 modelled `required_documents`: the documents the call
+demands, each naming the rule that is broken when it is absent. The package's `manifest.json`
+says what it actually contains. Comparing two lists is not a job for a language model.
+
+```python
+def check_documents(pack: RulePack, manifest: dict) -> list[Finding]:
+    """A Finding for each required document the package doesn't contain."""
+```
+
+Three lines of loop. For each `RequiredDocument`, if its `doc_type` is absent from the
+manifest, build a `Finding` using the entry's own `rule_id` and `clause_ref`.
+
+The anchor is the one interesting part. A missing document has no page, so cite the manifest
+itself:
+
+```python
+Anchor(doc_id="_manifest", page=1, bbox=None)
+```
+
+That is not a placeholder. `_manifest` is a real file an officer can open, and the rule's
+clause still says which part of the call requires the document. If you ever find yourself
+writing `page=1` because you don't know the page, stop — that is the bug this whole design
+exists to prevent.
+
+Run this before the fan-out, and it costs nothing, takes a millisecond, and gives the same
+answer every time. Three of the call's blockers answered without a token spent — put that in
+front of students before the expensive part, not after.
+
 ### The agent
 
 ```python
-def check_rule(rule: Rule, pack_id: str, doc: ParsedDoc, llm) -> Finding | None:
+def check_rule(rule: Rule, pack_id: str, doc: ParsedDoc,
+               deliverables: list[Deliverable], llm) -> Finding | None:
     """A Finding if this rule is violated, None if it is satisfied."""
 ```
+
+`deliverables` is session 1's `minimum_deliverables` — the four commitments the call requires
+every project to make. Pass the list into the prompt for every rule rather than routing it to
+the one rule that needs it: it is four short lines, routing logic costs more than the tokens,
+and a rule about commitments is unanswerable without knowing which commitments are meant.
 
 `None` for satisfied is deliberate: a system that reports every satisfied rule produces a
 hundred lines of noise for the three that matter.
@@ -138,6 +174,9 @@ shape right, then pay for the full pass once.
 
 ## Do it
 
+0. Write `check_documents` and run it over `broken-sin-protocolo`. One finding, anchored to
+   `_manifest`, with the clause from the pack. Then over `good` — nothing. That's the whole
+   deterministic half, done before you spend anything.
 1. Write `check_rule` with the `RuleVerdict` schema and the page-tagged document rendering.
 2. Test it on one rule by hand, outside the graph. Print the verdict. Read the quote and
    check it against the PDF yourself — this is the last session where you check by eye, and

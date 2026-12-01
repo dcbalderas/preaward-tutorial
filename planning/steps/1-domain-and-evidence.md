@@ -28,9 +28,42 @@ rules/cdf-2025.yaml          (provided — copy it, don't write it)
 
 ### The vocabulary
 
-Two enums first. `Severity` is `blocker` / `fixable` / `advisory` — how badly a broken rule
-hurts. `AgentId` names the four agents: parser, extractor, checker, verifier. Both are
-`StrEnum`, so they serialise to plain strings in YAML and JSON without any help.
+Two enums, and they come first because everything below refers to them.
+
+```python
+from enum import StrEnum
+
+
+class Severity(StrEnum):
+    BLOCKER = "blocker"       # the proposal will be rejected
+    FIXABLE = "fixable"       # wrong, but correctable before submission
+    ADVISORY = "advisory"     # worth telling the applicant, not a defect
+
+
+class AgentId(StrEnum):
+    PARSER = "parser"
+    CALL_EXTRACTOR = "call_extractor"
+    INSTITUTION_EXTRACTOR = "institution_extractor"
+    CHECKER = "checker"
+    VERIFIER = "verifier"
+    RECONCILER = "reconciler"      # optional session 10
+```
+
+`StrEnum` rather than `Enum`: members *are* strings, so they serialise into YAML and JSON
+without a custom encoder, and `severity == "blocker"` is true. The values are the strings the
+rule pack already uses.
+
+Five agents, six with the optional one. Two of them extract rules — the funder publishes a
+convocatoria, your institution publishes its own lineamientos, and a proposal has to satisfy
+both. Session 4 builds them.
+
+`RECONCILER` is listed now even though session 10 is optional. An unused enum member costs
+nothing; editing an enum that findings have already been serialised against costs more.
+
+One thing this enum is deliberately **not** used for: `Rule.owning_agent` below is a plain
+`str`. The provided pack labels its rules `A5`, `A8`, `A10` — names from a larger sixteen-agent
+design — and none of them are members here. Typing that field as `AgentId` would reject the
+answer key on load.
 
 ### Where something is
 
@@ -124,6 +157,33 @@ and it closes the gap between "has a clause_ref field" and "cites a clause".
 Note what is *not* here: no `is_valid`, no `status`, no `reviewed_by`. A finding is one
 claim about one document. Everything else is somebody else's job.
 
+### What the call demands be submitted
+
+A pack is more than a list of rules. The call also names the documents that must be attached
+and the commitments the project must make, and both are structured data rather than prose:
+
+```python
+class RequiredDocument(BaseModel):
+    doc_type: str             # "protocolo"
+    rule_id: str              # the rule that is broken when it's absent
+    description: str          # what the call calls it
+    clause_ref: str           # so a MISSING document can still cite a clause
+
+
+class Deliverable(BaseModel):
+    key: str                  # "articulo"
+    description: str          # "Al menos un artículo publicado o aceptado"
+```
+
+`RequiredDocument.rule_id` is the one that repays thought. A missing document is a violation
+of a specific rule, and that rule has an owner, a severity and a clause. Carrying the id here
+means the check can be one loop over the list rather than a branch per document — and when
+the call changes its required annexes, you edit the pack and not the code.
+
+`clause_ref` is carried separately because a missing document has no page to cite. The
+finding anchors to the manifest and cites this clause, which is the only reason the evidence
+invariant survives the one case where there is no document to point at.
+
 ### The pack
 
 ```python
@@ -132,12 +192,23 @@ class RulePack(BaseModel):
     call_id: str
     language: Literal["es", "en"]
     rules: list[Rule]
+    required_documents: list[RequiredDocument] = Field(default_factory=list)
+    minimum_deliverables: list[Deliverable] = Field(default_factory=list)
 ```
 
 Do **not** set `extra="forbid"` here. The provided YAML also carries `sources`,
-`compiled_by`, `compiled_at`, `required_documents` and `minimum_deliverables`, which are for
-humans and for later sessions. Pydantic ignores unknown keys by default, which is the
-behaviour you want: a pack may document itself without the model having an opinion.
+`compiled_by` and `compiled_at`, which are for humans. Pydantic ignores unknown keys by
+default, which is the behaviour you want: a pack may document itself without the model having
+an opinion.
+
+But notice what that tolerance costs you, because it is a real trap and you will meet it.
+Both new fields default to an empty list. If the YAML spells one of them differently — an
+older pack used `entregables_minimos` — Pydantic silently gives you `[]`, the check that
+loops over it finds nothing missing, and a blocker rule passes every application ever
+submitted. No error, no warning, a wrong answer.
+
+That is why the validator in a moment prints both counts. A number you can see is the cheapest
+possible defence against a field that quietly isn't there.
 
 `language` matters from session 5. The call is in Spanish, so the findings must be too — a
 system that screens a Spanish call and reports in English makes every finding a translation
@@ -184,15 +255,26 @@ uv run python scripts/load_rules.py rules/cdf-2025.yaml
 ```
 
 It reads the YAML, builds a `RulePack`, and prints what it found: the call id, the pack
-version, the language, how many rules, how many are `checkable`, and a count by severity.
-Exit non-zero if validation fails, so it can go in a pre-commit hook later.
+version, the language, how many rules, how many are `checkable`, a count by severity, and —
+the part that matters — **the length and contents of both lists**:
 
-Two guards worth adding now, both about four lines:
+```
+  required_documents: 3 (solicitud, protocolo, carta_postulacion)
+  minimum_deliverables: 4 (articulo, difusion, divulgacion, formacion_hcti)
+```
+
+Count from `len()`, names from a joined generator over `.doc_type` and `.key`. A bare `0` on
+either line is the empty-list trap from above, stating itself. Exit non-zero if validation
+fails, so this can go in a pre-commit hook later.
+
+Three guards worth adding now, each about four lines:
 
 - **a duplicate `rule_id`** — rules get keyed by id everywhere downstream, and a duplicate
   silently loses one of them
 - **a `clause_ref` whose document prefix isn't in the pack's `sources`** — this turns the
   citation convention from something you remember into something enforced
+- **a `required_documents` entry whose `rule_id` names no rule** — a one-character typo there
+  makes the document unverifiable, and nothing else in the system will ever mention it
 
 When a rule fails validation, print which rule and which field. `ValidationError.errors()`
 gives you `loc` as a path like `("rules", 7, "severity")`; index back into the raw dict to
@@ -239,8 +321,12 @@ say so. Only the model-backed agent will ever set this below 1.
 uv run python scripts/load_rules.py rules/cdf-2025.yaml
 ```
 
-prints 29 valid rules with a per-severity breakdown and exits 0 — and constructing a
-`Finding` without an `anchor` raises a `ValidationError` naming the missing field.
+prints 29 valid rules with a per-severity breakdown, **3 required documents and 4 minimum
+deliverables with their names**, and exits 0 — and constructing a `Finding` without an
+`anchor` raises a `ValidationError` naming the missing field.
+
+If either of those two lines reads `0`, stop and find out why before going further. That is
+the whole reason the line exists.
 
 Commit as `session 1: domain model and the rule pack validator`.
 

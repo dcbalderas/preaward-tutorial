@@ -1,3 +1,6 @@
+from enum import StrEnum
+
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -10,7 +13,7 @@ class AgentId(StrEnum):
     A1_PARSER = "A1"
     A2_EXTRACTOR = "A2"
     A3_CHECKER = "A3"
-    A4_VERI = "A4"
+    A4_VERIFIER = "A4"
     A5_COMPLETENESS = "A5"
     A6_TEAM_ROLES = "A6"
 
@@ -56,4 +59,21 @@ class Finding(BaseModel):
     quote: str | None = None
     pack_id: str | None = None
 
+class RequiredDocument(BaseModel):
+    doc_type: str
+    rule_id: str
+    description: str
+    clause_ref: str          # so a MISSING document can still cite a clause
+
+class Deliverable(BaseModel):
+    key: str
+    description: str
+
+class RulePack(BaseModel):
+    pack_version: str
+    call_id: str
+    language: Literal["es", "en"]
+    rules: list[Rule]
+    required_documents: list[RequiredDocument] = Field(default_factory=list)
+    minimum_deliverables: list[Deliverable] = Field(default_factory=list)
 
