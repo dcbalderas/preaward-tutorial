@@ -1,8 +1,8 @@
 from enum import StrEnum
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
 class Severity(StrEnum):
     BLOCKER = "blocker"
@@ -16,6 +16,13 @@ class AgentId(StrEnum):
     A4_CHECKER = "A4"
     A5_VERIFIER = "A5"
     A6_RECONCILER = "A6"
+
+def _non_empty(v: str) -> str:
+    if not v.strip():
+        raise ValueError("must not be empty or whitespace")
+    return v.strip()                       # raise ValueError if blank; return v.strip()
+
+ClauseRef = Annotated[str, AfterValidator(_non_empty)]
 
 class Anchor(BaseModel):
     doc_id: str
@@ -38,25 +45,17 @@ class ParsedDoc(BaseModel):
 class Rule(BaseModel):
     model_config = ConfigDict(extra="forbid")
     rule_id: str
-    clause_ref: str
+    clause_ref: ClauseRef
     description: str
     severity: Severity
     typical_fix_minutes: int | None = None
     checkable: bool = True
     note: str | None = None
 
-    @field_validator("clause_ref")
-    @classmethod
-    def must_not_be_empty(cls, v: str) -> str:
-        if not v.strip():
-            raise ValueError("must not be empty or whitespace")
-        return v.strip()
-
-
 class Finding(BaseModel):
     model_config = ConfigDict(frozen=True)
     rule_id: str
-    clause_ref: str
+    clause_ref: ClauseRef
     anchor: Anchor
     what_is_wrong: str
     what_to_do: str
@@ -66,18 +65,11 @@ class Finding(BaseModel):
     quote: str | None = None
     pack_id: str | None = None
 
-    @field_validator("clause_ref")
-    @classmethod
-    def must_not_be_empty(cls, v: str) -> str:
-        if not v.strip():
-            raise ValueError("must not be empty or whitespace")
-        return v.strip()
-
 class RequiredDocument(BaseModel):
     doc_type: str
     rule_id: str
     description: str
-    clause_ref: str          # so a MISSING document can still cite a clause
+    clause_ref: ClauseRef          # so a MISSING document can still cite a clause
 
 class Deliverable(BaseModel):
     key: str

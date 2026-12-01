@@ -65,6 +65,30 @@ These six are the only agents this system has. The provided pack arrives labelle
 below strips those labels out, so nothing in the repository refers to an agent that doesn't
 exist.
 
+### One more piece of vocabulary
+
+Three different models carry a clause reference, and in all three a blank one would break the
+same invariant. Rather than three copies of the same check, define the constraint once as a
+type:
+
+```python
+from typing import Annotated
+from pydantic import AfterValidator
+
+
+def _non_empty(v: str) -> str:
+    ...                      # raise ValueError if blank; return v.strip()
+
+ClauseRef = Annotated[str, AfterValidator(_non_empty)]
+```
+
+`Annotated[str, ...]` is still a `str` to everything that reads it — it just carries a
+validator along. Use it for every `clause_ref` below, and the rule lives in one place.
+
+The `return v.strip()` is worth having for its own sake: references arrive normalised, so in
+session 6, when you compare an extracted pack's citations against the answer key, a stray
+leading space isn't a mismatch.
+
 ### Where something is
 
 ```python
