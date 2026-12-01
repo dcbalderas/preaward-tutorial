@@ -20,6 +20,11 @@ from preaward.domain.models import RulePack
 with open(sys.argv[1], encoding="utf-8") as fh:     # ruff SIM115: no bare open()
     pack = yaml.safe_load(fh)
 
+def sources_of(clause_ref: str) -> list[str]:
+    """Every document a clause_ref names. 'Convocatoria §VI; TdR §VI' -> ['Convocatoria', 'TdR']"""
+    return [part.strip().split(" ")[0] for part in clause_ref.split(";")]
+
+
 errors = 0
 try:
     rule_pack = RulePack(**pack)
@@ -48,12 +53,6 @@ print(f"  minimum_deliverables: {len(rule_pack.minimum_deliverables)} ({min_deli
 by_severity = Counter(r.severity for r in rules)
 print("  severity: " + ", ".join(f"{k}={v}" for k, v in sorted(by_severity.items())))
 
-print("  per agent (checkable/total):")
-owners = Counter(r.owning_agent for r in rules)
-for agent in sorted(owners, key=lambda a: int(a[1:])):
-    owned = [r for r in rules if r.owning_agent == agent]
-    print(f"    {agent:<4} {sum(r.checkable for r in owned)}/{len(owned)}")
-
 # A rule_id used twice silently loses one of them wherever rules are keyed by id.
 rule_ids = (r.rule_id for r in rules)
 dupes = [rid for rid, n in Counter(rule_ids).items() if n > 1]
@@ -64,10 +63,28 @@ if dupes:
 # clause_ref is the evidence half of every finding. An unsourced one is a bug.
 if "sources" in pack:
     known = set(pack["sources"])
-    unsourced = sorted({r.clause_ref.split(" ")[0] for r in rules} - known)
+    unsourced = sorted({s for r in rules for s in sources_of(r.clause_ref)}  - known)
     if unsourced:
         print(f"  clause_ref not matching any declared source: {unsourced}")
         errors += len(unsourced)
+
+    counts = Counter({f: 0 for f in known})
+    counts["RulesinMoreThanOneDocument"] = 0
+    counts["None"] = 0
+    
+    for r in rules:
+        matched = [source for source in known if source in sources_of(r.clause_ref)]
+        if matched:
+            if len(matched)>1:
+                counts["RulesinMoreThanOneDocument"] += 1
+            for f in matched:
+                counts[f] += 1
+        else:
+            counts["None"] += 1
+
+    for source, total in counts.items():
+        print(f"{source}: {total}")
+
 
 # Rules IDs for each required document must be checked against the existing rules
 known_rule_ids = {r.rule_id for r in rules}

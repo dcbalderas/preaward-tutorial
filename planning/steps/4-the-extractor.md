@@ -98,6 +98,15 @@ That second difficulty is real and worth telling students about in advance: inst
 policy documents contain a great deal that is not a screening rule. Expect the institutional
 extractor to need a sharper instruction about what to ignore than the funder's does.
 
+Severity and `typical_fix_minutes` are worth asking for, and worth expecting to be the weakest
+fields in the output: both are judgements about consequences, and the document states neither.
+
+`checkable` is worth asking for too, and it is the field most likely to be wrong in an
+interesting way. A rule is checkable when a submitted application could settle it; it is not
+when answering needs a registry, a database or a phone call. Six of the twenty-nine in the
+answer key are not checkable. An extractor that marks everything `true` has not understood
+the distinction, and session 6 will show you that as a number.
+
 ### Chunking
 
 Twenty pages will not fit comfortably in one call, and a model asked for "all the rules in

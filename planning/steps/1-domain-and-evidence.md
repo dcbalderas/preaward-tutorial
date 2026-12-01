@@ -60,10 +60,10 @@ both. Session 4 builds them.
 `RECONCILER` is listed now even though session 10 is optional. An unused enum member costs
 nothing; editing an enum that findings have already been serialised against costs more.
 
-One thing this enum is deliberately **not** used for: `Rule.owning_agent` below is a plain
-`str`. The provided pack labels its rules `A5`, `A8`, `A10` — names from a larger sixteen-agent
-design — and none of them are members here. Typing that field as `AgentId` would reject the
-answer key on load.
+These six are the only agents this system has. The provided pack arrives labelled `A5`, `A8`,
+`A10` — names from a larger sixteen-agent design the pack was compiled under — and step 3
+below strips those labels out, so nothing in the repository refers to an agent that doesn't
+exist.
 
 ### Where something is
 
@@ -115,18 +115,20 @@ class Rule(BaseModel):
     typical_fix_minutes: int | None = None
     checkable: bool = True
     note: str | None = None
-    owning_agent: str | None = None
 ```
 
 `description` holds a sentence from the call's own documents, not a paraphrase. In session 4
 your Extractor will produce these, and in session 6 you will grade it — both are much easier
 when the field is supposed to contain the source's words.
 
-`extra="forbid"` makes a typo in the YAML an error rather than a silently ignored key.
+`checkable` marks the rules that can be decided from the documents at all. Six of the
+twenty-nine cannot: they need a lookup in a registry the system never sees, and a stated CVU
+is a claim rather than evidence. Carrying that distinction in the pack is what stops anyone
+measuring an agent against rules nothing could answer.
 
-`owning_agent` is carried but unused here. The provided pack labels each rule with the
-specialised agent that would own it in a larger system (A5 completeness, A8 budget, and so
-on). Keeping the field optional lets you load that pack unchanged.
+`extra="forbid"` makes a typo in the YAML an error rather than a silently ignored key. It is
+also why step 3 strips `owning_agent` from the pack: the field would otherwise have to exist
+on this model purely to be ignored.
 
 ### What went wrong
 
@@ -236,12 +238,24 @@ The classes above, in that order. The enums first, because everything else refer
 
 ```bash
 cp ../AzureAgents_AIApplications/rules/cdf-2025.yaml rules/
+sed -i '/^\s*owning_agent:/d' rules/cdf-2025.yaml      # labels from a design this isn't
+git diff --stat rules/cdf-2025.yaml                     # 29 lines gone, nothing else
 ```
 
 Twenty-nine rules compiled by hand from the real Secihti call — its convocatoria, its
 Términos de Referencia and its published FAQ. You are not writing these. In session 4 an
 agent will try to produce the same thing from the same documents, and this file is how you
 will know whether it succeeded.
+
+The `sed` strips one field. The pack was compiled under a sixteen-agent design where each
+rule named the specialist that owned it — `A5` completeness, `A8` budget — and this system
+has one Checker that handles all of them. Leaving the labels in would mean carrying a field
+on `Rule` that exists only to be ignored, and explaining it to every student who asks what
+`A8` is. The pack should contain exactly what the system reads.
+
+Keep the `note` fields. Those record *why* a rule is worded as it is — which FAQ-only rules
+the office still has to confirm, which obligations are two requirements in one sentence — and
+you will want them in session 6 when you are deciding whether an extracted rule is right.
 
 Open it and read five or six rules before moving on. Notice that `clause_ref` names the
 document as well as the section — `TdR §III.a.1.c`, not `§III.a.1.c`. The call is three
@@ -266,6 +280,23 @@ the part that matters — **the length and contents of both lists**:
 Count from `len()`, names from a joined generator over `.doc_type` and `.key`. A bare `0` on
 either line is the empty-list trap from above, stating itself. Exit non-zero if validation
 fails, so this can go in a pre-commit hook later.
+
+One more breakdown, by **source document** — the prefix of each rule's `clause_ref`, which you
+are already splitting for the guard below:
+
+```
+  by source: Convocatoria=6, TdR=19, FAQ=4
+```
+
+This call is three documents, and that line tells you at a glance whether a pack read all of
+them. It will matter in session 4, when an agent produces a pack of its own: one that cites
+`TdR` nineteen times and `FAQ` never has not failed validation, and has still missed a whole
+document. A count you print every run is how you notice.
+
+If you are adapting a `load_rules.py` from elsewhere, this replaces any per-agent breakdown.
+The provided pack labels rules `A5`, `A8`, `A10` from a larger sixteen-agent design, and in
+this tutorial one Checker handles all of them — so the per-agent numbers describe a system
+you are not building.
 
 Three guards worth adding now, each about four lines:
 

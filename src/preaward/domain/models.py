@@ -2,7 +2,7 @@ from enum import StrEnum
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 class Severity(StrEnum):
     BLOCKER = "blocker"
@@ -11,11 +11,11 @@ class Severity(StrEnum):
 
 class AgentId(StrEnum):
     A1_PARSER = "A1"
-    A2_EXTRACTOR = "A2"
-    A3_CHECKER = "A3"
-    A4_VERIFIER = "A4"
-    A5_COMPLETENESS = "A5"
-    A6_TEAM_ROLES = "A6"
+    A2_CALL_EXTRACTOR = "A2"
+    A3_INSTITUTION_EXTRACTOR = "A3"
+    A4_CHECKER = "A4"
+    A5_VERIFIER = "A5"
+    A6_RECONCILER = "A6"
 
 class Anchor(BaseModel):
     doc_id: str
@@ -44,7 +44,14 @@ class Rule(BaseModel):
     typical_fix_minutes: int | None = None
     checkable: bool = True
     note: str | None = None
-    owning_agent: str | None = None
+
+    @field_validator("clause_ref")
+    @classmethod
+    def must_not_be_empty(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("must not be empty or whitespace")
+        return v.strip()
+
 
 class Finding(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -58,6 +65,13 @@ class Finding(BaseModel):
     found_by: AgentId
     quote: str | None = None
     pack_id: str | None = None
+
+    @field_validator("clause_ref")
+    @classmethod
+    def must_not_be_empty(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("must not be empty or whitespace")
+        return v.strip()
 
 class RequiredDocument(BaseModel):
     doc_type: str
