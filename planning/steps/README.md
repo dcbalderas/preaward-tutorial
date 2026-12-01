@@ -1,10 +1,10 @@
-# Pre-award screening — eight sessions
+# Pre-award screening — ten sessions
 
 A working multi-agent system that reads a grant call, writes down its rules, screens an
 application against them, and refuses to report anything it cannot prove.
 
-Four agents. Two of them use a model and two do not — that contrast is the point of the
-course, not an accident of the design.
+Five agents, six with the optional one. Three of them use a model and two do not — that
+contrast is the point of the course, not an accident of the design.
 
 | | agent | model | in → out |
 |---|---|---|---|
@@ -78,7 +78,7 @@ an answer key — it says so.
 
 ---
 
-## The one idea to carry through all eight
+## The one idea to carry through all ten
 
 **No finding exists without a clause, a document and a page.**
 

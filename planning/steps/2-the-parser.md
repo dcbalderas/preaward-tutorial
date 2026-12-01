@@ -8,7 +8,7 @@ Session 1 decided that a finding must name a page. This session is where page nu
 from, and it is the only place in the whole system where they do.
 
 It is also the session with no intelligence in it at all, which is worth noticing. A
-language model cannot open a PDF. Everything the Extractor and the Checker will do in
+language model cannot open a PDF. Everything the two Extractors and the Checker will do in
 sessions 4 and 5 rests on a plain Python function turning a file into text that remembers
 where it came from. Most of what makes an agent system work is this: unglamorous code that
 gives the model something true to look at.

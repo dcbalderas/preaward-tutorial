@@ -201,9 +201,10 @@ indistinguishable from a fabrication. A verbatim quote is checkable in one line 
 you already have in memory. That choice — made in session 1, when `Finding` got its `quote`
 field — is what makes the whole pipeline auditable.
 
-**The Verifier needs no model, and that is the lesson.** Two of your four agents call a model
-and two don't. The ones that don't are instant, free, and give the same answer every time.
-Before reaching for a model, ask what the cheapest thing that could do this job is.
+**The Verifier needs no model, and that is the lesson.** Three of your five agents call a
+model and two don't. The ones that don't — the Parser and the Verifier — are instant, free,
+and give the same answer every time. Before reaching for a model, ask what the cheapest thing
+that could do this job is.
 
 **A rejected finding is not a failure of the system.** It is the system working. The failure
 would be shipping it.

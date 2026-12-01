@@ -107,7 +107,7 @@ want the local path for fast iteration, and having both proves the adapter bound
 
 **This is what the port was for.** Session 2 said the contract is `ParsedDoc`, and nothing
 above the parser should know how the bytes arrived. Today the bytes arrive completely
-differently and the Extractor, the Checker and the Verifier are untouched. That is the whole
+differently and the Extractors, the Checker and the Verifier are untouched. That is the whole
 argument for adapters, delivered as an experience rather than a lecture.
 
 **Blob storage is not a filesystem.** There are no directories — `good/solicitud.pdf` is a
@@ -115,14 +115,14 @@ blob whose *name* contains a slash. Listing "the files in a package" is listing 
 prefix. Code that assumes directories exist will work locally and fail here.
 
 **Two credentials would have been two problems.** The model client and the storage client
-both take `DefaultAzureCredential`. One identity, one `az login`, and in session 8 the same
+both take `DefaultAzureCredential`. One identity, one `az login`, and in session 9 the same
 code picks up a managed identity instead with no change.
 
 **Writing results back closes the loop.** Up to now the pipeline printed. Now it leaves
 something behind, which is the difference between a script and a service — and it's what
-session 8 deploys.
+session 8 puts a page on and session 9 deploys.
 
-**Findings are data, not a report.** JSON, not formatted text. Someone else's UI, queue or
+**Findings are data, not a report.** JSON, not formatted text. Session 8's page, a queue or a
 spreadsheet consumes it. A human-readable rendering is a view over the data, written once,
 at the edge.
 
