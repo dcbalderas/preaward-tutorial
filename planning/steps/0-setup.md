@@ -102,9 +102,14 @@ Read the file list. If `.env` or anything under `samples/` is in it, stop and fi
 With the GitHub CLI, one command does the repository, the remote and the push:
 
 ```bash
+git branch -M main         # gh pushes whatever branch you are on; git's default is master
 gh auth login              # once per machine
 gh repo create preaward-tutorial --public --source=. --remote=origin --push
 ```
+
+Rename the branch **before** creating the repository. Doing it afterwards means pushing
+`main`, changing the default branch with `gh repo edit --default-branch main`, and deleting
+the stale `master` — all of which is harmless but needless.
 
 Without `gh`: create an empty repository on github.com — **no** README, **no** `.gitignore`,
 **no** licence, or the first push will be rejected for unrelated histories — then:

@@ -1,8 +1,8 @@
 from enum import StrEnum
-
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+
 
 class Severity(StrEnum):
     BLOCKER = "blocker"
