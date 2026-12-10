@@ -52,11 +52,55 @@ That is a real first commit, not a formality. It is the one that makes the rest 
 ```bash
 uv init --name preaward --python 3.12
 uv add pydantic pyyaml
-uv add --dev pytest
+uv add --dev pytest ruff
 
-mkdir -p src/preaward/domain src/preaward/agents planning/steps rules scripts infra docs
+mkdir -p src/preaward/domain src/preaward/agents planning/steps rules scripts infra docs tests
 touch src/preaward/__init__.py src/preaward/domain/__init__.py src/preaward/agents/__init__.py
 ```
+
+Then three edits to the `pyproject.toml` that `uv init` just wrote.
+
+**Pin the upper bound.** It says `requires-python = ">=3.12"`; make it `">=3.12,<3.13"`.
+Several things later in the course have not been verified against 3.13, and an open bound
+means a student on a newer machine silently gets it.
+
+**Delete the `[project.scripts]` block.** `uv init` adds `preaward = "preaward:main"`,
+pointing at a function nobody is going to write. It costs nothing until something tries to
+build the package — which session 9 does — and then it fails for a reason unrelated to
+anything you were doing.
+
+**Add the lint configuration**, so everyone's `ruff` agrees. Its defaults are narrower than
+this — line length 88, and only part of the `E` and `F` rules — so without this block
+students see different warnings from each other and from the guides:
+
+```toml
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+```
+
+`E` and `F` are the pycodestyle and pyflakes basics, `I` sorts imports, `UP` flags syntax
+that a newer Python does better, `B` catches a set of real bugs, and `SIM` suggests
+simplifications. From here on, `uv run ruff check --fix` before every commit.
+
+**And tell pytest where the tests are**, in the same file:
+
+```toml
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+```
+
+Without `testpaths`, pytest starts at the project root and walks everything — `src/`,
+`samples/`, and `.venv/` with a few thousand files of other people's test suites in it. The
+first symptom is a run that takes thirty seconds to report two tests. `-ra` prints a summary
+line for anything that didn't pass, which is what you want when a run is mostly green.
+
+Test files go in `tests/`, named `test_*.py`, with functions named `test_*`. Pytest finds
+them by that convention alone — there is nothing to register.
 
 Python 3.12, not 3.13 — several things later in the course have not been verified against it.
 
