@@ -154,17 +154,26 @@ know whether it saw the whole thing.
 
 ### 5. One test
 
+In a new file, **`tests/test_parser.py`**:
+
 ```python
 def test_every_sample_pdf_parses_and_yields_blocks(): ...
 ```
 
-For each package, parse each PDF and assert there are blocks and that `unreadable_pages` is
-empty. One function, and it catches a broken parser immediately.
+For each package under `samples/cdf-2025/`, parse each PDF and assert there are blocks and
+that `unreadable_pages` is empty. One function, and it catches a broken parser immediately.
+
+The filename and the function name both matter: pytest collects files matching `test_*.py`
+under `testpaths`, and inside them, functions matching `test_*`. Name either one differently
+and pytest reports "no tests ran" — which looks much more like success than it is.
 
 ```bash
-uv add --dev pytest
 uv run pytest -q
 ```
+
+Make it fail once before you trust it. Point the parse at a path that doesn't exist, confirm
+you get a red line, then put it back. A test you have only ever seen pass is a test you have
+no evidence about.
 
 ## Understand
 
